@@ -55,6 +55,7 @@ class SymbolTable:
 
     def __init__(self, scope_name: str = "global", scope_level: int = 0,
                  parent: Optional['SymbolTable'] = None):
+        # Árbol de ámbitos: 'parent' apunta al bloque contenedor; 'children' registra sub-bloques
         self.scope_name = scope_name
         self.scope_level = scope_level
         self.parent = parent
@@ -83,8 +84,10 @@ class SymbolTable:
         Busca un símbolo por nombre.
         Si current_scope_only es False, asciende recursivamente por la cadena de padres.
         """
+        # 1. Buscar primero en el ámbito local actual (permite shadowing de variables externas)
         if name in self.symbols:
             return self.symbols[name]
+        # 2. Si no está y no es búsqueda estrictamente local, subir al ámbito padre
         if not current_scope_only and self.parent is not None:
             return self.parent.lookup(name, current_scope_only=False)
         return None
@@ -151,12 +154,14 @@ class ReferenceTable:
         Asigna una dirección simbólica única e inmutable para un símbolo.
         Ejemplo: 'sym_global_edad_0', 'sym_si_1_x_4'.
         """
+        # Clave compuesta (nombre, nivel, ámbito) para distinguir homónimos en distintos bloques
         key = (symbol.name, symbol.scope_level, symbol.scope_name)
         if key in self.symbol_to_address:
             return self.symbol_to_address[key]
 
         prefix = custom_prefix or f"sym_{symbol.scope_name}_{symbol.name}"
         clean_prefix = prefix.replace(" ", "_").replace("-", "_")
+        # Sufijo incremental único garantizado para todo el programa
         address = f"{clean_prefix}_{self.address_counter}"
         self.address_counter += 1
 

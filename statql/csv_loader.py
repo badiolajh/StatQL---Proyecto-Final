@@ -131,7 +131,7 @@ class CSVLoader:
                         path=rel_or_abs_path, line=line, column=column
                     )
 
-                # Muestrear hasta 500 filas representativas
+                # Muestrear hasta 500 filas representativas para no leer archivos gigantes completos en compilación
                 sample_rows: List[List[str]] = []
                 for row in reader:
                     sample_rows.append(row)
@@ -139,6 +139,7 @@ class CSVLoader:
                     if rows_inspected >= 500:
                         break
 
+                # Inferir el tipo de cada columna ignorando celdas vacías
                 for idx, col_name in enumerate(clean_headers):
                     values: List[str] = []
                     for row in sample_rows:
@@ -195,6 +196,8 @@ class CSVLoader:
                 except ValueError:
                     is_dec = False
 
+        # Precedencia de inferencia (del tipo más específico al más general):
+        # booleano -> entero -> decimal -> texto
         if is_bool:
             return "booleano"
         if is_int:

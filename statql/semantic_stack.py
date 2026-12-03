@@ -37,6 +37,7 @@ class SemanticStack:
     """
 
     def __init__(self):
+        # _stack: pila LIFO con entradas SemanticEntry; _trace: historial auditable de operaciones
         self._stack: List[SemanticEntry] = []
         self._trace: List[str] = []
 
@@ -201,6 +202,7 @@ class SemanticStack:
         4. Construye o promueve el sub-árbol AST
         5. Apila el nuevo operando reducido y retorna (nodo_resultante, tipo_inferido)
         """
+        # Orden LIFO: el primer elemento que sale de la pila es el operando derecho
         right_entry = self.pop()
         left_entry = self.pop()
 
@@ -211,7 +213,7 @@ class SemanticStack:
         left_node: ExpressionNode = left_entry.value
         right_node: ExpressionNode = right_entry.value
 
-        # Aplicar nodo de casting I2D si hubo promoción
+        # Aplicar nodo de casting I2D si hubo promoción entero -> decimal en algún lado
         if coercion == "I2D_LEFT":
             promoted = I2DNode(left_node, line=left_node.line, column=left_node.column)
             promoted.inferred_type = "decimal"

@@ -63,6 +63,8 @@ class SemanticAnalyzer:
     """
 
     def __init__(self, base_dir: Optional[str] = None, fail_fast: bool = True):
+        # base_dir: carpeta base para resolver rutas relativas de CSV
+        # fail_fast: si es True, detiene el análisis en el primer error semántico encontrado
         self.base_dir = base_dir or os.getcwd()
         self.fail_fast = fail_fast
         self.errors: List[SemanticError] = []
@@ -70,6 +72,7 @@ class SemanticAnalyzer:
         # Componentes desacoplados del sistema semántico
         self.csv_loader = CSVLoader(base_dir=self.base_dir)
         self.global_table = SymbolTable(scope_name="global", scope_level=0)
+        # current_table apunta siempre al ámbito activo conforme entramos y salimos de bloques {}
         self.current_table = self.global_table
         self.reference_table = ReferenceTable()
         self.semantic_stack = SemanticStack()
@@ -347,14 +350,14 @@ class SemanticAnalyzer:
                 node.condition.line, node.condition.column, SemanticErrorCode.ERR_NON_BOOLEAN_CONDITION
             )
 
-        # 2. Ámbito léxico para el bloque 'entonces'
+        # 2. Ámbito léxico para el bloque 'entonces' (se guarda prev_table para restaurar al salir)
         then_scope = self.current_table.create_child("si_entonces")
         prev_table = self.current_table
         self.current_table = then_scope
         self.visit(node.then_block)
         self.current_table = prev_table
 
-        # 3. Ámbito léxico independiente para el bloque 'sino' (si existe)
+        # 3. Ámbito léxico independiente para el bloque 'sino' (aislado del bloque 'si_entonces')
         if node.else_block:
             else_scope = self.current_table.create_child("si_sino")
             self.current_table = else_scope
@@ -396,8 +399,9 @@ class SemanticAnalyzer:
         self.current_table.define(row_sym)
         self.reference_table.allocate_symbol(row_sym, custom_prefix=f"iter_{node.item_var}")
 
-        # 3. Visitar cuerpo del bucle
+        # 3. Visitar cuerpo del bucle con la variable iteradora visible solo dentro de este bloque
         self.visit(node.block)
+        # Restaurar ámbito anterior: al salir, la variable iteradora deja de ser accesible
         self.current_table = prev_table
 
     def visit_MientrasNode(self, node: MientrasNode) -> None:
@@ -419,12 +423,14 @@ class SemanticAnalyzer:
     # --- Visitadores de Expresiones ---
 
     def visit_BinaryOpNode(self, node: BinaryOpNode) -> Optional[str]:
+        # 1. Evaluar recursivamente los tipos de las sub-expresiones izquierda y derecha (bottom-up)
         left_type = self.visit(node.left)
         right_type = self.visit(node.right)
 
         if left_type is None or right_type is None:
             return None
 
+        # 2. Delegar a la pila semántica la regla de compatibilidad y coerción
         try:
             res_type, coercion = self.semantic_stack.evaluate_binary_type(
                 node.op, left_type, right_type, node.line, node.column
@@ -433,7 +439,7 @@ class SemanticAnalyzer:
             self.report_error(str(err), node.line, node.column, SemanticErrorCode.ERR_INCOMPATIBLE_TYPES)
             return None
 
-        # Coerción explícita en el AST mediante nodos I2D
+        # 3. Coerción explícita en el AST mediante nodos I2D (reescritura de hijo entero -> decimal)
         if coercion == "I2D_LEFT":
             promoted = I2DNode(node.left, line=node.left.line, column=node.left.column)
             promoted.inferred_type = "decimal"

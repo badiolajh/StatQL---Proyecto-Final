@@ -11,11 +11,13 @@ from typing import List, Optional, Any, Tuple
 class ASTNode:
     """Clase base para todos los nodos del Árbol de Sintaxis Abstracta (AST)."""
     def __init__(self, line: int = 1, column: int = 1):
+        # Coordenadas del código fuente para reportar errores semánticos o de IR con precisión
         self.line = line
         self.column = column
 
     def accept(self, visitor: Any, *args: Any, **kwargs: Any) -> Any:
         """Patrón Visitor para recorridos desacoplados del AST."""
+        # Despacha automáticamente al método visit_<NombreDeClase> del analizador o generador de IR
         method_name = f"visit_{self.__class__.__name__}"
         visitor_fn = getattr(visitor, method_name, visitor.generic_visit)
         return visitor_fn(self, *args, **kwargs)
@@ -280,6 +282,7 @@ class I2DNode(ExpressionNode):
     """
     def __init__(self, expr: ExpressionNode, line: int = 1, column: int = 1):
         super().__init__(line, column)
+        # Sub-expresión entera original que será promovida a punto flotante ('decimal')
         self.expr = expr
         self.inferred_type = "decimal"
 

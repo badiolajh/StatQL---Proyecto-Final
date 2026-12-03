@@ -28,28 +28,33 @@ class Parser:
     """
 
     def __init__(self, tokens: List[Token]):
+        # Lista secuencial de tokens producida por el Lexer y cursor de posición actual
         self.tokens = tokens
         self.pos = 0
 
     @property
     def current(self) -> Token:
+        """Retorna el token bajo el cursor actual (o EOF si ya terminó)."""
         if self.pos < len(self.tokens):
             return self.tokens[self.pos]
         return self.tokens[-1]  # Devuelve EOF si nos pasamos
 
     def _peek(self, offset: int = 0) -> Token:
+        """Inspecciona tokens futuros sin avanzar el cursor."""
         idx = self.pos + offset
         if idx < len(self.tokens):
             return self.tokens[idx]
         return self.tokens[-1]
 
     def _advance(self) -> Token:
+        """Consume el token actual y avanza el cursor (salvo en EOF)."""
         tok = self.current
         if tok.type != TokenType.EOF:
             self.pos += 1
         return tok
 
     def _match(self, token_type: TokenType, value: Optional[str] = None) -> bool:
+        """Si el token actual coincide, lo consume y retorna True; si no, retorna False."""
         if self.current.type == token_type:
             if value is None or self.current.value == value:
                 self._advance()
@@ -57,6 +62,7 @@ class Parser:
         return False
 
     def _expect(self, token_type: TokenType, value: Optional[str] = None) -> Token:
+        """Exige que el token actual sea el esperado; de lo contrario lanza ParserError."""
         tok = self.current
         if tok.type != token_type or (value is not None and tok.value != value):
             expected = f"{token_type.name}" + (f" '{value}'" if value else "")
@@ -201,7 +207,7 @@ class Parser:
         then_block = self.parse_bloque()
 
         else_block: Optional[BlockNode] = None
-        # Verificar si después de posibles saltos viene 'sino'
+        # Verificar si después de posibles saltos viene 'sino' (ej. '} \n sino { ... }')
         next_tok = self._peek_past_saltos()
         if next_tok.type == TokenType.SINO:
             self._saltos()
@@ -230,7 +236,8 @@ class Parser:
         block = self.parse_bloque()
         return MientrasNode(cond, block, line=tok_mientras.line, column=tok_mientras.column)
 
-    # --- Expresiones ---
+    # --- Expresiones (implementadas por niveles de precedencia: de menor a mayor) ---
+    # Orden: Disyuncion ('o') -> Conjuncion ('y') -> Negacion ('no') -> Comparacion -> Suma -> Producto -> Unario -> Primario
 
     def parse_expresion(self) -> ExpressionNode:
         """Expresion = Disyuncion ;"""

@@ -8,7 +8,8 @@ from typing import List, Optional, Any
 
 
 class TokenType(Enum):
-    # Palabras reservadas
+    """Catálogo completo de categorías léxicas (tokens) reconocidas por StatQL."""
+    # Palabras reservadas (siempre deben escribirse en minúsculas)
     CARGAR = "cargar"
     COMO = "como"
     TIPO_ENTERO = "entero"
@@ -85,6 +86,7 @@ RESERVED_WORDS = {
 
 
 class Token:
+    """Unidad léxica mínima: guarda tipo, valor real ya convertido y su coordenada (línea/columna)."""
     def __init__(self, type: TokenType, value: Any, line: int, column: int):
         self.type = type
         self.value = value
@@ -118,6 +120,7 @@ class Lexer:
     """
 
     def __init__(self, source_code: str):
+        # Puntero de lectura y contadores de posición para reportar errores con exactitud
         self.source = source_code
         self.length = len(source_code)
         self.pos = 0
@@ -125,12 +128,14 @@ class Lexer:
         self.column = 1
 
     def _peek(self, offset: int = 0) -> Optional[str]:
+        """Observa un carácter hacia adelante sin consumirlo (lookahead)."""
         idx = self.pos + offset
         if idx < self.length:
             return self.source[idx]
         return None
 
     def _advance(self) -> Optional[str]:
+        """Consume el carácter actual y actualiza línea/columna."""
         if self.pos < self.length:
             char = self.source[self.pos]
             self.pos += 1
@@ -219,7 +224,8 @@ class Lexer:
                         self.pos += 1
                         self.column += 1
                     elif c == '.' and not has_dot:
-                        # Verificar si tras el punto hay un dígito (para ser DECIMAL)
+                        # Solo es decimal si después del punto viene otro dígito (ej. 3.14).
+                        # Si no (ej. fila.edad), se corta aquí para que el punto salga como token PUNTO.
                         next_char = self._peek(1)
                         if next_char is not None and next_char.isdigit():
                             has_dot = True
@@ -388,12 +394,13 @@ class Lexer:
             raise LexerError(f"Carácter no reconocido: '{char}' (U+{ord(char):04X})", start_line, start_col)
 
         # Regla: Si el archivo no termina en NL o ';', inyectar NL final automáticamente
+        # Esto simplifica al parser para que toda sentencia simple encuentre siempre su delimitador Fin.
         if tokens:
             last_type = tokens[-1].type
             if last_type not in (TokenType.NL, TokenType.PUNTO_COMA):
                 tokens.append(Token(TokenType.NL, "\n", self.line, self.column))
 
-        # Token final EOF
+        # Token final EOF para marcar explícitamente el fin de entrada al parser
         tokens.append(Token(TokenType.EOF, "", self.line, self.column))
         return tokens
 
